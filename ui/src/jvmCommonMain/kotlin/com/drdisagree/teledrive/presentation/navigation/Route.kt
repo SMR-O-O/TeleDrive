@@ -81,4 +81,7 @@ sealed interface Route {
 
     @Serializable
     data object Proxy : Route
+
+    @Serializable
+    data class RemoteDownloads(val initialUrl: String? = null) : Route
 }

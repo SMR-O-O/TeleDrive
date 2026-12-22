@@ -1,0 +1,301 @@
+name: Remote Download to Cloud
+run-name: "Remote → ${{ inputs.destination }} (${{ inputs.downloader }})"
+
+on:
+  workflow_dispatch:
+    inputs:
+      download_url:
+        description: 'Magnet URI, .torrent URL, HTTP/HTTPS/FTP URL, or media link'
+        required: true
+        type: string
+      destination:
+        description: 'Upload destination'
+        required: true
+        default: 'telegram'
+        type: choice
+        options:
+          - telegram
+          - gdrive
+      downloader:
+        description: 'Download engine'
+        required: false
+        default: 'auto'
+        type: choice
+        options:
+          - auto
+          - aria2
+          - yt-dlp
+      custom_filename:
+        description: 'Optional filename override (single-file downloads)'
+        required: false
+        default: ''
+        type: string
+      encrypt:
+        description: 'Use encrypted remote (gdrive-crypt:) when uploading to Google Drive'
+        required: false
+        default: 'true'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+      yt_dlp_format:
+        description: 'Optional yt-dlp format selector'
+        required: false
+        default: 'bestvideo+bestaudio/best'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  download_and_upload:
+    name: Download & Upload
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout upload helper
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Free disk space on runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /etc/mysql /var/lib/mysql /usr/local/lib/android /opt/ghc
+          sudo apt-get clean
+          df -h /
+
+      - name: Validate input and detect downloader
+        id: plan
+        env:
+          DOWNLOAD_URL: ${{ inputs.download_url }}
+          DESTINATION: ${{ inputs.destination }}
+          REQUESTED_DOWNLOADER: ${{ inputs.downloader }}
+          CUSTOM_FILENAME: ${{ inputs.custom_filename }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          import urllib.request
+          from urllib.parse import urlparse
+
+          url = os.environ["DOWNLOAD_URL"].strip()
+          requested = (os.environ.get("REQUESTED_DOWNLOADER") or "auto").strip().lower()
+          dest = os.environ.get("DESTINATION", "telegram").strip().lower()
+
+          if not url:
+              raise SystemExit("ERROR: download_url is empty.")
+
+          lower = url.lower()
+          allowed_prefixes = ("magnet:", "http://", "https://", "ftp://")
+          if not lower.startswith(allowed_prefixes):
+              raise SystemExit("ERROR: URL must start with magnet:, http://, https://, or ftp://.")
+
+          if dest not in ("telegram", "gdrive"):
+              raise SystemExit(f"ERROR: Unsupported destination '{dest}'.")
+
+          parsed = urlparse(url)
+          host = (parsed.hostname or "").lower()
+          path = (parsed.path or "").lower()
+
+          media_hosts = (
+              "youtube.com", "youtu.be", "music.youtube.com", "twitch.tv", "vimeo.com",
+              "x.com", "twitter.com", "instagram.com", "tiktok.com", "reddit.com",
+              "v.redd.it", "soundcloud.com", "bilibili.com", "dailymotion.com",
+              "facebook.com", "fb.watch", "nicovideo.jp", "bandcamp.com",
+              "streamable.com", "odysee.com", "rumble.com", "kick.com", "loom.com",
+              "ted.com", "mixcloud.com",
+          )
+
+          def is_media_host(h: str) -> bool:
+              return any(h == d or h.endswith("." + d) for d in media_hosts)
+
+          if requested in ("aria2", "yt-dlp"):
+              engine = requested
+          elif lower.startswith("magnet:") or path.endswith(".torrent"):
+              engine = "aria2"
+          elif is_media_host(host):
+              engine = "yt-dlp"
+          elif lower.startswith(("http://", "https://")):
+              engine = "aria2"
+              try:
+                  req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "Mozilla/5.0"})
+                  with urllib.request.urlopen(req, timeout=15) as resp:
+                      ctype = (resp.headers.get("Content-Type") or "").lower()
+                      if ctype.startswith("text/html"):
+                          engine = "yt-dlp"
+              except Exception:
+                  pass
+          else:
+              engine = "aria2"
+
+          kind = (
+              "magnet" if lower.startswith("magnet:")
+              else "torrent" if path.endswith(".torrent")
+              else "media" if engine == "yt-dlp"
+              else "direct"
+          )
+
+          output_path = os.environ["GITHUB_OUTPUT"]
+          with open(output_path, "a", encoding="utf-8") as fh:
+              fh.write(f"engine={engine}\n")
+              fh.write(f"kind={kind}\n")
+
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              safe_name = os.environ.get("CUSTOM_FILENAME", "").strip()
+              with open(summary_path, "a", encoding="utf-8") as fh:
+                  fh.write("### Remote Download Plan\n")
+                  fh.write(f"- **Destination:** `{dest}`\n")
+                  fh.write(f"- **Link type:** `{kind}`\n")
+                  fh.write(f"- **Downloader:** `{engine}` (requested: `{requested}`)\n")
+                  if safe_name:
+                      fh.write(f"- **Filename override:** `{safe_name}`\n")
+          print(f"Selected engine={engine}, kind={kind}, destination={dest}")
+          PY
+
+      - name: Install download tools
+        env:
+          ENGINE: ${{ steps.plan.outputs.engine }}
+          REQUESTED_DOWNLOADER: ${{ inputs.downloader }}
+          DESTINATION: ${{ inputs.destination }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y aria2 curl ffmpeg python3-pip
+          if [ "$ENGINE" = "yt-dlp" ] || [ "$REQUESTED_DOWNLOADER" = "auto" ]; then
+            python3 -m pip install --break-system-packages --upgrade yt-dlp
+          fi
+          if [ "$DESTINATION" = "gdrive" ]; then
+            curl -fsSL https://rclone.org/install.sh | sudo bash
+          fi
+
+      - name: Download media or file
+        env:
+          DOWNLOAD_URL: ${{ inputs.download_url }}
+          ENGINE: ${{ steps.plan.outputs.engine }}
+          REQUESTED_DOWNLOADER: ${{ inputs.downloader }}
+          CUSTOM_FILENAME: ${{ inputs.custom_filename }}
+          YT_DLP_FORMAT: ${{ inputs.yt_dlp_format }}
+        run: |
+          set -euo pipefail
+          mkdir -p downloads
+
+          run_aria2() {
+            local args=(
+              --dir=downloads
+              --bt-stop-timeout=300
+              --seed-time=0
+              --follow-torrent=mem
+              --max-connection-per-server=16
+              --split=16
+              --min-split-size=1M
+              --content-disposition-default-utf8=true
+              --auto-file-renaming=false
+              --summary-interval=15
+              --console-log-level=notice
+            )
+            if [ -n "$CUSTOM_FILENAME" ] && [[ ! "$DOWNLOAD_URL" =~ ^magnet: ]]; then
+              args+=(-o "$(basename -- "$CUSTOM_FILENAME")")
+            fi
+            aria2c "${args[@]}" "$DOWNLOAD_URL"
+          }
+
+          run_yt_dlp() {
+            local fmt="${YT_DLP_FORMAT:-bestvideo+bestaudio/best}"
+            local args=(
+              --paths downloads
+              --restrict-filenames
+              --embed-metadata
+              --no-progress
+              -f "$fmt"
+            )
+            if [[ "$DOWNLOAD_URL" != *"playlist"* ]]; then
+              args+=(--no-playlist)
+            fi
+            if [[ "$fmt" != *"bestaudio"* ]] || [[ "$fmt" == *"bestvideo"* ]]; then
+              args+=(--merge-output-format mp4)
+            fi
+            if [ -n "$CUSTOM_FILENAME" ]; then
+              local safe_name
+              safe_name="$(basename -- "$CUSTOM_FILENAME")"
+              args+=(-o "${safe_name}.%(ext)s")
+            else
+              args+=(-o "%(title).150s.%(ext)s")
+            fi
+            yt-dlp "${args[@]}" "$DOWNLOAD_URL"
+          }
+
+          if [ "$ENGINE" = "yt-dlp" ]; then
+            if ! run_yt_dlp; then
+              if [ "$REQUESTED_DOWNLOADER" = "auto" ] && [[ ! "$DOWNLOAD_URL" =~ ^magnet: ]]; then
+                echo "yt-dlp failed in auto mode; falling back to aria2c..."
+                rm -rf downloads/*
+                run_aria2
+              else
+                exit 1
+              fi
+            fi
+          else
+            if ! run_aria2; then
+              if [ "$REQUESTED_DOWNLOADER" = "auto" ] && [[ "$DOWNLOAD_URL" =~ ^https?:// ]]; then
+                echo "aria2c failed in auto mode; falling back to yt-dlp..."
+                rm -rf downloads/*
+                run_yt_dlp
+              else
+                exit 1
+              fi
+            fi
+          fi
+
+          find downloads -name '*.aria2' -delete
+          if [ -z "$(find downloads -type f -size +0c -print -quit)" ]; then
+            echo "ERROR: No downloaded files found in downloads/."
+            exit 1
+          fi
+          echo "Downloaded files:"
+          find downloads -type f -exec ls -lh {} +
+
+      - name: Upload to Telegram
+        if: inputs.destination == 'telegram'
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+          TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
+          TELEGRAM_SESSION: ${{ secrets.TELEGRAM_SESSION }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          DOWNLOAD_DIR: downloads
+        run: |
+          set -euo pipefail
+          if [ -n "$TELEGRAM_API_ID" ] && [ -n "$TELEGRAM_API_HASH" ]; then
+            python3 -m pip install --break-system-packages --quiet telethon
+          fi
+          python3 .github/scripts/upload_telegram.py
+
+      - name: Encrypt and upload to Google Drive
+        if: inputs.destination == 'gdrive'
+        env:
+          RCLONE_CONF_B64: ${{ secrets.RCLONE_CONFIG_BASE64 }}
+          RCLONE_GDRIVE_REMOTE: ${{ secrets.RCLONE_GDRIVE_REMOTE }}
+          ENCRYPT: ${{ inputs.encrypt }}
+        run: |
+          set -euo pipefail
+          if [ -z "$RCLONE_CONF_B64" ]; then
+            echo "ERROR: Missing repository secret RCLONE_CONFIG_BASE64."
+            exit 1
+          fi
+          mkdir -p ~/.config/rclone
+          printf '%s' "$RCLONE_CONF_B64" | base64 -d > ~/.config/rclone/rclone.conf
+
+          if [ -n "$RCLONE_GDRIVE_REMOTE" ]; then
+            REMOTE="$RCLONE_GDRIVE_REMOTE"
+          elif [ "$ENCRYPT" = "true" ]; then
+            REMOTE="gdrive-crypt:"
+          else
+            REMOTE="gdrive:"
+          fi
+
+          echo "Uploading to rclone remote: $REMOTE"
+          rclone copy downloads/ "$REMOTE" \
+            --transfers=4 \
+            --exclude '*.aria2' \
+            --stats=10s \
+            --stats-one-line

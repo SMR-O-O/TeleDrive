@@ -1166,4 +1166,41 @@
         <item>Rainbow</item>
         <item>Fruit salad</item>
     </string-array>
+    <string name="remote_downloads_title">Remote downloads</string>
+    <string name="remote_downloads_subtitle">Torrents, direct links, and media via GitHub Actions</string>
+    <string name="remote_url_placeholder">Magnet, torrent, direct, or media link</string>
+    <string name="remote_paste_link">Paste link</string>
+    <string name="remote_dest_telegram">Telegram</string>
+    <string name="remote_dest_gdrive">Google Drive</string>
+    <string name="remote_encrypt_gdrive">Encrypt on Google Drive (gdrive-crypt:)</string>
+    <string name="remote_advanced_options">Advanced options</string>
+    <string name="remote_custom_filename">Custom filename (optional)</string>
+    <string name="remote_ytdlp_format">yt-dlp format selector</string>
+    <string name="remote_start_download">Start remote download</string>
+    <string name="remote_configure">Configure GitHub</string>
+    <string name="remote_refresh">Refresh status</string>
+    <string name="remote_recent_runs">Recent cloud jobs</string>
+    <string name="remote_no_runs">No remote downloads yet</string>
+    <string name="remote_no_runs_subtitle">Triggered GitHub Actions jobs will appear here with live step progress.</string>
+    <string name="remote_not_configured_title">Connect your GitHub Actions runner</string>
+    <string name="remote_not_configured_subtitle">Enter your repository and a fine-grained GitHub token to trigger remote downloads and monitor progress. Tokens are stored encrypted on this device.</string>
+    <string name="remote_dispatch_success">Remote download started on GitHub Actions</string>
+    <string name="remote_run_cancel">Cancel job</string>
+    <string name="remote_run_cancel_title">Cancel cloud job?</string>
+    <string name="remote_run_cancel_confirm">Stop GitHub Actions run #%1$d?</string>
+    <string name="remote_run_cancel_requested">Cancellation requested</string>
+    <string name="remote_open_logs">Open logs on GitHub</string>
+    <string name="remote_config_title">GitHub Actions settings</string>
+    <string name="remote_config_subtitle">Configure the repository running remote_download.yml</string>
+    <string name="remote_config_owner">Owner</string>
+    <string name="remote_config_repo">Repository</string>
+    <string name="remote_config_branch">Branch</string>
+    <string name="remote_config_workflow">Workflow file</string>
+    <string name="remote_config_token">Personal access token</string>
+    <string name="remote_config_token_hint_saved">Saved (leave blank to keep)</string>
+    <string name="remote_config_default_encrypt">Encrypt Google Drive uploads by default</string>
+    <string name="remote_config_clear_token">Clear token</string>
+    <string name="remote_config_save_test">Save &amp; test</string>
+    <string name="remote_config_saved">Remote download settings saved</string>
+    <string name="remote_token_cleared">Stored GitHub token removed</string>
 </resources>

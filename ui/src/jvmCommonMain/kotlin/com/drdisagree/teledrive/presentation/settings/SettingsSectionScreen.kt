@@ -73,6 +73,7 @@ fun SettingsSectionScreen(
     onBack: () -> Unit,
     onOpenExclusions: () -> Unit,
     onOpenProxy: () -> Unit,
+    onOpenRemoteDownloads: () -> Unit,
     onLoggedOut: () -> Unit,
     viewModel: SettingsViewModel = koinViewModel()
 ) {
@@ -172,7 +173,8 @@ fun SettingsSectionScreen(
                     SettingsSectionType.ADVANCED -> AdvancedSection(
                         state = state,
                         viewModel = viewModel,
-                        onOpenProxy = onOpenProxy
+                        onOpenProxy = onOpenProxy,
+                        onOpenRemoteDownloads = onOpenRemoteDownloads
                     )
                     SettingsSectionType.ABOUT -> AboutSection(state, viewModel)
                 }

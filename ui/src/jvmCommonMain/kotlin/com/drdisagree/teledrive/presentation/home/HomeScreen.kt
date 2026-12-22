@@ -110,6 +110,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun HomeScreen(
     onOpenFile: (String, PreviewSequence) -> Unit,
     onOpenFolder: (String) -> Unit,
+    onOpenRemoteDownloads: () -> Unit,
     onOpenTransfers: () -> Unit,
     onOpenTrash: () -> Unit,
     onOpenChannels: () -> Unit,
@@ -434,6 +435,7 @@ fun HomeScreen(
                             activeTransferCount = state.activeTransferCount,
                             offlineBytes = state.offlineBytes,
                             onOpenCollection = onOpenCollection,
+                            onOpenRemoteDownloads = onOpenRemoteDownloads,
                             onOpenTransfers = onOpenTransfers,
                             onOpenTrash = onOpenTrash
                         )
