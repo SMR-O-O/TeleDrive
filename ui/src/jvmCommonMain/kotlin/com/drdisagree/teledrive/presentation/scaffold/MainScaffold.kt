@@ -281,7 +281,8 @@ private fun NavDestination?.belongsTo(destination: TopLevelDestination, rail: Bo
                         hasRoute(Route.Channels::class) ||
                         hasRoute(Route.Exclusions::class) ||
                         hasRoute(Route.Proxy::class) ||
-                        hasRoute(Route.RemoteDownloads::class)
+                        hasRoute(Route.RemoteDownloads::class) ||
+                        hasRoute(Route.RemoteSettings::class)
                 )
 
         else -> false

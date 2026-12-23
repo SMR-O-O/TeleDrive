@@ -116,6 +116,38 @@ class GitHubActionsClientTest {
             respondJson(exchange, 202, "{}")
             exchange.close()
         }
+        server.createContext("/repos/SMR-O-O/TeleDrive/actions/secrets") { exchange ->
+            when {
+                exchange.requestURI.path.endsWith("/public-key") && exchange.requestMethod == "GET" -> {
+                    respondJson(
+                        exchange,
+                        200,
+                        """{"key_id":"key-42","key":"B6N8vBQgk8i3VdwbcOhstCY3StFqqFPtC9/AsrhtHHw="}"""
+                    )
+                }
+
+                exchange.requestMethod == "GET" -> {
+                    respondJson(
+                        exchange,
+                        200,
+                        """{"total_count":1,"secrets":[{"name":"TELEGRAM_CHANNEL_ID","updated_at":"2026-12-22T10:00:00Z"}]}"""
+                    )
+                }
+
+                exchange.requestMethod == "PUT" -> {
+                    lastDispatchBody = exchange.requestBody.bufferedReader().readText()
+                    exchange.sendResponseHeaders(201, -1)
+                }
+
+                exchange.requestMethod == "DELETE" -> {
+                    cancelledPath = exchange.requestURI.path
+                    exchange.sendResponseHeaders(204, -1)
+                }
+
+                else -> respondJson(exchange, 404, """{"message":"Not Found"}""")
+            }
+            exchange.close()
+        }
         server.start()
         client = GitHubActionsClient(baseUrl = "http://127.0.0.1:${server.address.port}")
     }
@@ -176,6 +208,25 @@ class GitHubActionsClientTest {
         val result = client.cancelRun(target, 101L)
         assertTrue(result is AppResult.Success)
         assertEquals("/repos/SMR-O-O/TeleDrive/actions/runs/101/cancel", cancelledPath)
+    }
+
+    @Test
+    fun listPutAndDeleteSecretsUseSealedBoxPayload() = runBlocking {
+        val listResult = client.listSecrets(target)
+        assertTrue(listResult is AppResult.Success)
+        val secrets = (listResult as AppResult.Success).value
+        assertEquals(1, secrets.size)
+        assertEquals("TELEGRAM_CHANNEL_ID", secrets[0].name)
+
+        val putResult = client.putSecret(target, "TELEGRAM_BOT_TOKEN", "123456:ABCDEF")
+        assertTrue(putResult is AppResult.Success)
+        val body = lastDispatchBody.orEmpty()
+        assertTrue(body.contains("\"key_id\":\"key-42\""))
+        assertTrue(body.contains("\"encrypted_value\":\""))
+
+        val deleteResult = client.deleteSecret(target, "TELEGRAM_BOT_TOKEN")
+        assertTrue(deleteResult is AppResult.Success)
+        assertEquals("/repos/SMR-O-O/TeleDrive/actions/secrets/TELEGRAM_BOT_TOKEN", cancelledPath)
     }
 
     @Test

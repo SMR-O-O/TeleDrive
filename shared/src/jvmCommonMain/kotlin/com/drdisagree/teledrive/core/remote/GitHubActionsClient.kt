@@ -3,6 +3,7 @@ package com.drdisagree.teledrive.core.remote
 import com.drdisagree.teledrive.core.common.AppError
 import com.drdisagree.teledrive.core.common.AppResult
 import com.drdisagree.teledrive.core.common.SafeLog
+import com.drdisagree.teledrive.domain.model.GitHubSecretInfo
 import com.drdisagree.teledrive.domain.model.RemoteDownloadRequest
 import com.drdisagree.teledrive.domain.model.RemoteDownloadRun
 import com.drdisagree.teledrive.domain.model.RemoteRunStatus
@@ -123,6 +124,70 @@ class GitHubActionsClient(
         withContext(Dispatchers.IO) {
             val path = "/repos/${enc(target.owner)}/${enc(target.repo)}/actions/runs/$runId/cancel"
             when (val result = request("POST", path, target.token, body = "")) {
+                is HttpResult.Ok -> AppResult.Success(Unit)
+                is HttpResult.Err -> AppResult.Failure(result.error)
+            }
+        }
+
+    suspend fun listSecrets(target: GitHubWorkflowTarget): AppResult<List<GitHubSecretInfo>> =
+        withContext(Dispatchers.IO) {
+            val path = "/repos/${enc(target.owner)}/${enc(target.repo)}/actions/secrets?per_page=100"
+            val body = when (val result = request("GET", path, target.token)) {
+                is HttpResult.Ok -> result.body
+                is HttpResult.Err -> return@withContext AppResult.Failure(result.error)
+            }
+            runCatching {
+                json.decodeFromString(SecretsListResponse.serializer(), body)
+                    .secrets
+                    .map { GitHubSecretInfo(name = it.name, updatedAt = it.updatedAt) }
+            }.fold(
+                onSuccess = { AppResult.Success(it) },
+                onFailure = {
+                    SafeLog.w(TAG, "Failed to parse GitHub secrets list", it)
+                    AppResult.Failure(AppError.Unknown(it.message))
+                }
+            )
+        }
+
+    suspend fun putSecret(
+        target: GitHubWorkflowTarget,
+        secretName: String,
+        plaintextValue: String
+    ): AppResult<Unit> = withContext(Dispatchers.IO) {
+        val keyPath = "/repos/${enc(target.owner)}/${enc(target.repo)}/actions/secrets/public-key"
+        val keyBody = when (val keyResult = request("GET", keyPath, target.token)) {
+            is HttpResult.Ok -> keyResult.body
+            is HttpResult.Err -> return@withContext AppResult.Failure(keyResult.error)
+        }
+        val publicKey = runCatching {
+            json.decodeFromString(PublicKeyDto.serializer(), keyBody)
+        }.getOrElse {
+            SafeLog.w(TAG, "Failed to parse repository public key", it)
+            return@withContext AppResult.Failure(AppError.Unknown(it.message))
+        }
+        val encrypted = runCatching {
+            GitHubSealedBox.seal(plaintextValue, publicKey.key)
+        }.getOrElse {
+            SafeLog.w(TAG, "Failed to encrypt secret for GitHub Actions", it)
+            return@withContext AppResult.Failure(AppError.EncryptionFailure("github_secret"))
+        }
+        val secretPath = "/repos/${enc(target.owner)}/${enc(target.repo)}" +
+            "/actions/secrets/${enc(secretName)}"
+        val payload = json.encodeToString(
+            PutSecretBody.serializer(),
+            PutSecretBody(encryptedValue = encrypted, keyId = publicKey.keyId)
+        )
+        when (val result = request("PUT", secretPath, target.token, payload)) {
+            is HttpResult.Ok -> AppResult.Success(Unit)
+            is HttpResult.Err -> AppResult.Failure(result.error)
+        }
+    }
+
+    suspend fun deleteSecret(target: GitHubWorkflowTarget, secretName: String): AppResult<Unit> =
+        withContext(Dispatchers.IO) {
+            val path = "/repos/${enc(target.owner)}/${enc(target.repo)}" +
+                "/actions/secrets/${enc(secretName)}"
+            when (val result = request("DELETE", path, target.token)) {
                 is HttpResult.Ok -> AppResult.Success(Unit)
                 is HttpResult.Err -> AppResult.Failure(result.error)
             }
@@ -296,6 +361,29 @@ class GitHubActionsClient(
     @Serializable
     private data class GitHubErrorDto(
         val message: String? = null
+    )
+
+    @Serializable
+    private data class SecretsListResponse(
+        val secrets: List<SecretDto> = emptyList()
+    )
+
+    @Serializable
+    private data class SecretDto(
+        val name: String,
+        @SerialName("updated_at") val updatedAt: String = ""
+    )
+
+    @Serializable
+    private data class PublicKeyDto(
+        @SerialName("key_id") val keyId: String,
+        val key: String
+    )
+
+    @Serializable
+    private data class PutSecretBody(
+        @SerialName("encrypted_value") val encryptedValue: String,
+        @SerialName("key_id") val keyId: String
     )
 
     private companion object {

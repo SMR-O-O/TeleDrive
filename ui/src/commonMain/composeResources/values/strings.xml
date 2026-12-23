@@ -1203,4 +1203,11 @@
     <string name="remote_config_save_test">Save &amp; test</string>
     <string name="remote_config_saved">Remote download settings saved</string>
     <string name="remote_token_cleared">Stored GitHub token removed</string>
+    <string name="remote_secrets_title">Cloud runner secrets</string>
+    <string name="remote_secrets_telegram_group">Telegram upload secrets</string>
+    <string name="remote_secrets_gdrive_group">Google Drive upload secrets</string>
+    <string name="remote_secrets_sync_teledrive">Sync from TeleDrive</string>
+    <string name="remote_secrets_delete_title">Delete GitHub secret?</string>
+    <string name="remote_secrets_delete_confirm">Remove %1$s from repository Actions secrets?</string>
+    <string name="remote_secrets_delete_action">Delete</string>
 </resources>

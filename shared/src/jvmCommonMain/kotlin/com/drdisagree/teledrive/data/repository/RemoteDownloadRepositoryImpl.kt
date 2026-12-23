@@ -11,11 +11,15 @@ import com.drdisagree.teledrive.core.remote.GitHubActionsClient
 import com.drdisagree.teledrive.core.remote.GitHubWorkflowTarget
 import com.drdisagree.teledrive.core.remote.RemoteDownloadLinkClassifier
 import com.drdisagree.teledrive.data.local.preferences.PreferenceKeys
+import com.drdisagree.teledrive.domain.model.GitHubSecretInfo
 import com.drdisagree.teledrive.domain.model.RemoteDestination
 import com.drdisagree.teledrive.domain.model.RemoteDownloadConfig
 import com.drdisagree.teledrive.domain.model.RemoteDownloadRequest
 import com.drdisagree.teledrive.domain.model.RemoteDownloadRun
+import com.drdisagree.teledrive.domain.model.RemoteSecretsCatalog
+import com.drdisagree.teledrive.domain.model.TeleDriveTelegramDefaults
 import com.drdisagree.teledrive.domain.repository.RemoteDownloadRepository
+import com.drdisagree.teledrive.domain.repository.SettingsRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -24,6 +28,7 @@ import kotlin.io.encoding.Base64
 class RemoteDownloadRepositoryImpl(
     private val dataStore: DataStore<Preferences>,
     private val credentialCipher: CredentialCipher,
+    private val settingsRepository: SettingsRepository,
     private val client: GitHubActionsClient
 ) : RemoteDownloadRepository {
 
@@ -113,6 +118,72 @@ class RemoteDownloadRepositoryImpl(
         return client.cancelRun(target, runId)
     }
 
+    override suspend fun listSecrets(): AppResult<List<GitHubSecretInfo>> {
+        val target = resolveTarget()
+            ?: return AppResult.Failure(AppError.AuthenticationRequired)
+        return client.listSecrets(target)
+    }
+
+    override suspend fun putSecret(name: String, plaintextValue: String): AppResult<Unit> {
+        val target = resolveTarget()
+            ?: return AppResult.Failure(AppError.AuthenticationRequired)
+        val trimmed = plaintextValue.trim()
+        if (trimmed.isEmpty()) {
+            return AppResult.Failure(AppError.UnsupportedOperation("Secret value cannot be empty"))
+        }
+        val normalized = if (name == RemoteSecretsCatalog.RCLONE_CONFIG_BASE64) {
+            normalizeRcloneConfig(trimmed)
+        } else {
+            trimmed
+        }
+        return client.putSecret(target, name, normalized)
+    }
+
+    override suspend fun deleteSecret(name: String): AppResult<Unit> {
+        val target = resolveTarget()
+            ?: return AppResult.Failure(AppError.AuthenticationRequired)
+        return client.deleteSecret(target, name)
+    }
+
+    override suspend fun getTeleDriveTelegramDefaults(): TeleDriveTelegramDefaults {
+        val prefs = settingsRepository.preferences.first()
+        val creds = runCatching { settingsRepository.getTelegramCredentials() }.getOrNull()
+        return TeleDriveTelegramDefaults(
+            apiId = creds?.apiId?.toString(),
+            apiHash = creds?.apiHash,
+            channelId = prefs.storageChatId?.toString()
+        )
+    }
+
+    override suspend fun syncTelegramDefaultsToGitHub(): AppResult<Int> {
+        val target = resolveTarget()
+            ?: return AppResult.Failure(AppError.AuthenticationRequired)
+        val defaults = getTeleDriveTelegramDefaults()
+        val pairs = buildList {
+            defaults.channelId?.takeIf { it.isNotBlank() }?.let {
+                add(RemoteSecretsCatalog.TELEGRAM_CHANNEL_ID to it)
+            }
+            defaults.apiId?.takeIf { it.isNotBlank() }?.let {
+                add(RemoteSecretsCatalog.TELEGRAM_API_ID to it)
+            }
+            defaults.apiHash?.takeIf { it.isNotBlank() }?.let {
+                add(RemoteSecretsCatalog.TELEGRAM_API_HASH to it)
+            }
+        }
+        if (pairs.isEmpty()) {
+            return AppResult.Failure(
+                AppError.NotFound
+            )
+        }
+        for ((name, value) in pairs) {
+            when (val res = client.putSecret(target, name, value)) {
+                is AppResult.Success -> Unit
+                is AppResult.Failure -> return res
+            }
+        }
+        return AppResult.Success(pairs.size)
+    }
+
     private suspend fun resolveTarget(): GitHubWorkflowTarget? {
         val prefs = dataStore.data.first()
         val owner = prefs[PreferenceKeys.REMOTE_GITHUB_OWNER].orEmpty().trim()
@@ -150,8 +221,25 @@ class RemoteDownloadRepositoryImpl(
         }.getOrNull()
     }
 
-    private companion object {
-        const val TAG = "RemoteDownloadRepo"
-        const val SEALED_PREFIX = "enc:v1:"
+    companion object {
+        private const val TAG = "RemoteDownloadRepo"
+        private const val SEALED_PREFIX = "enc:v1:"
+
+        /**
+         * Accepts either raw INI-style `rclone.conf` text (which is automatically Base64-encoded)
+         * or an already Base64-encoded string (stripping whitespace/newlines).
+         */
+        internal fun normalizeRcloneConfig(input: String): String {
+            val trimmed = input.trim()
+            val looksLikeIni = trimmed.lines().any { line ->
+                val l = line.trim()
+                l.startsWith("[") && l.endsWith("]") && l.length > 2
+            } || trimmed.contains('=') && trimmed.contains('\n')
+            return if (looksLikeIni) {
+                Base64.encode(trimmed.encodeToByteArray())
+            } else {
+                trimmed.filterNot(Char::isWhitespace)
+            }
+        }
     }
 }

@@ -11,11 +11,12 @@ TeleDrive integrates remote cloud downloading via GitHub Actions (`.github/workf
 
 In **Auto** mode, the workflow inspects the URL (and HTTP `Content-Type` header for unknown links) and falls back between `yt-dlp` and `aria2c` if the first engine fails on an `http(s)://` link.
 
-## App setup (no hardcoded tokens)
+## App setup (everything in-app, no hardcoded tokens)
 
 1. Create a **fine-grained Personal Access Token** on GitHub scoped to your repository (`SMR-O-O/TeleDrive`) with:
    - **Actions:** Read and write
-   - **Contents:** Read-only (optional; allows listing metadata cleanly)
+   - **Secrets:** Read and write (lets TeleDrive manage runner secrets in-app)
+   - **Contents:** Read-only (optional)
 2. Open **Remote downloads → Settings icon** in TeleDrive and enter:
    - **Owner:** e.g. `SMR-O-O`
    - **Repository:** e.g. `TeleDrive`
@@ -23,10 +24,14 @@ In **Auto** mode, the workflow inspects the URL (and HTTP `Content-Type` header 
    - **Workflow file:** `remote_download.yml`
    - **Personal access token:** your PAT (encrypted on device with TeleDrive's `CredentialCipher` — Android Keystore / Windows DPAPI / local key file)
 3. Tap **Save & test** to verify connectivity to the workflow.
+4. Scroll down to **Cloud runner secrets** right inside the same screen:
+   - For **Telegram**: tap **Sync from TeleDrive** to encrypt and upload `TELEGRAM_CHANNEL_ID`, `TELEGRAM_API_ID`, and `TELEGRAM_API_HASH` directly from your app settings, then paste your `@BotFather` token into `TELEGRAM_BOT_TOKEN` (supports up to 2 GB+ via MTProto — no `TELEGRAM_SESSION` needed).
+   - For **Google Drive**: paste either raw `rclone.conf` text (auto-encoded to Base64) or an existing Base64 string into `RCLONE_CONFIG_BASE64`, plus optional `RCLONE_GDRIVE_REMOTE`.
+   - Every secret is encrypted on-device with libsodium sealed box (`crypto_box_seal`) before being uploaded to GitHub.
 
-## GitHub Actions repository secrets
+## GitHub Actions repository secrets reference
 
-Add these under **Repository → Settings → Secrets and variables → Actions**.
+*(All of these can be added, updated, or deleted directly from **Remote downloads → Settings** in the app, or manually under **Repository → Settings → Secrets and variables → Actions**.)*
 
 ### For Google Drive uploads
 

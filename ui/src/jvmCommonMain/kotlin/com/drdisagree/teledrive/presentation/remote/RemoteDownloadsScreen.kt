@@ -82,7 +82,6 @@ import com.drdisagree.teledrive.presentation.components.glass.GlassToolbarTitle
 import com.drdisagree.teledrive.presentation.components.liftedTopAppBarColors
 import com.drdisagree.teledrive.presentation.components.rememberToolbarLift
 import com.drdisagree.teledrive.presentation.platform.LocalUrlOpener
-import com.drdisagree.teledrive.presentation.remote.components.RemoteConfigSheet
 import com.drdisagree.teledrive.presentation.remote.components.RemoteRunCard
 import com.drdisagree.teledrive.resources.Res
 import com.drdisagree.teledrive.resources.common_back
@@ -120,6 +119,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun RemoteDownloadsScreen(
     onBack: () -> Unit,
+    onOpenSettings: () -> Unit,
     initialUrl: String? = null,
     viewModel: RemoteDownloadsViewModel = koinViewModel()
 ) {
@@ -129,7 +129,6 @@ fun RemoteDownloadsScreen(
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
 
-    var showConfig by remember { mutableStateOf(false) }
     var showAdvanced by remember { mutableStateOf(false) }
     var pendingCancel by remember { mutableStateOf<RemoteDownloadRun?>(null) }
 
@@ -152,20 +151,6 @@ fun RemoteDownloadsScreen(
             delay(pollMs)
             viewModel.refreshRuns(silent = true)
         }
-    }
-
-    if (showConfig) {
-        RemoteConfigSheet(
-            config = state.config,
-            testingConnection = state.testingConnection,
-            connectionTestResult = state.connectionTestResult,
-            onSave = viewModel::saveConfig,
-            onClearToken = viewModel::clearToken,
-            onDismiss = {
-                showConfig = false
-                viewModel.clearConnectionTestResult()
-            }
-        )
     }
 
     pendingCancel?.let { run ->
@@ -229,7 +214,7 @@ fun RemoteDownloadsScreen(
                                 }
                             }
                             IconTooltip(label = stringResource(Res.string.remote_configure)) {
-                                IconButton(onClick = { showConfig = true }) {
+                                IconButton(onClick = onOpenSettings) {
                                     Icon(
                                         Icons.Filled.Settings,
                                         contentDescription = stringResource(Res.string.remote_configure)
@@ -251,7 +236,7 @@ fun RemoteDownloadsScreen(
             ) {
                 if (state.configLoaded && !state.config.isConfigured) {
                     item(key = "setup-banner") {
-                        SetupPromptCard(onConfigure = { showConfig = true })
+                        SetupPromptCard(onConfigure = onOpenSettings)
                     }
                 }
 

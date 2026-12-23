@@ -84,4 +84,7 @@ sealed interface Route {
 
     @Serializable
     data class RemoteDownloads(val initialUrl: String? = null) : Route
+
+    @Serializable
+    data object RemoteSettings : Route
 }

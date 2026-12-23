@@ -39,6 +39,10 @@ class RemoteDownloadsViewModel(
 
     init {
         viewModelScope.launch {
+            val defaults = repository.getTeleDriveTelegramDefaults()
+            _uiState.update { it.copy(teleDriveDefaults = defaults) }
+        }
+        viewModelScope.launch {
             repository.observeConfig().collect { config ->
                 val wasConfigured = _uiState.value.config.isConfigured
                 _uiState.update { state ->
@@ -52,8 +56,16 @@ class RemoteDownloadsViewModel(
                 defaultsInitialized = true
                 if (config.isConfigured && !wasConfigured) {
                     refreshRuns()
+                    refreshSecrets()
                 } else if (!config.isConfigured) {
-                    _uiState.update { it.copy(runs = emptyList(), runsError = null) }
+                    _uiState.update {
+                        it.copy(
+                            runs = emptyList(),
+                            runsError = null,
+                            secrets = emptyMap(),
+                            secretsError = null
+                        )
+                    }
                 }
             }
         }
@@ -179,6 +191,94 @@ class RemoteDownloadsViewModel(
         }
     }
 
+    fun refreshSecrets() {
+        if (!_uiState.value.config.isConfigured) return
+        if (_uiState.value.loadingSecrets) return
+        _uiState.update { it.copy(loadingSecrets = true, secretsError = null) }
+        viewModelScope.launch {
+            val defaults = repository.getTeleDriveTelegramDefaults()
+            when (val result = repository.listSecrets()) {
+                is AppResult.Success -> _uiState.update {
+                    it.copy(
+                        secrets = result.value.associateBy { info -> info.name },
+                        loadingSecrets = false,
+                        secretsError = null,
+                        teleDriveDefaults = defaults
+                    )
+                }
+
+                is AppResult.Failure -> _uiState.update {
+                    it.copy(
+                        loadingSecrets = false,
+                        secretsError = result.error.describeSecrets(),
+                        teleDriveDefaults = defaults
+                    )
+                }
+            }
+        }
+    }
+
+    fun saveSecret(name: String, plaintextValue: String, onSaved: () -> Unit = {}) {
+        _uiState.update { it.copy(busySecretName = name) }
+        viewModelScope.launch {
+            when (val result = repository.putSecret(name, plaintextValue)) {
+                is AppResult.Success -> {
+                    _uiState.update { it.copy(busySecretName = null) }
+                    _messages.tryEmit(UiText.Plain("$name saved to GitHub Actions"))
+                    onSaved()
+                    refreshSecrets()
+                }
+
+                is AppResult.Failure -> {
+                    _uiState.update { it.copy(busySecretName = null) }
+                    _messages.tryEmit(UiText.Plain(result.error.describeSecrets()))
+                }
+            }
+        }
+    }
+
+    fun deleteSecret(name: String) {
+        _uiState.update { it.copy(busySecretName = name) }
+        viewModelScope.launch {
+            when (val result = repository.deleteSecret(name)) {
+                is AppResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            busySecretName = null,
+                            secrets = it.secrets - name
+                        )
+                    }
+                    _messages.tryEmit(UiText.Plain("$name removed from GitHub Actions"))
+                }
+
+                is AppResult.Failure -> {
+                    _uiState.update { it.copy(busySecretName = null) }
+                    _messages.tryEmit(UiText.Plain(result.error.describeSecrets()))
+                }
+            }
+        }
+    }
+
+    fun syncTelegramDefaults() {
+        _uiState.update { it.copy(syncingTelegramDefaults = true) }
+        viewModelScope.launch {
+            when (val result = repository.syncTelegramDefaultsToGitHub()) {
+                is AppResult.Success -> {
+                    _uiState.update { it.copy(syncingTelegramDefaults = false) }
+                    _messages.tryEmit(
+                        UiText.Plain("Synced ${result.value} Telegram setting(s) to GitHub Secrets")
+                    )
+                    refreshSecrets()
+                }
+
+                is AppResult.Failure -> {
+                    _uiState.update { it.copy(syncingTelegramDefaults = false) }
+                    _messages.tryEmit(UiText.Plain(result.error.describeSecrets()))
+                }
+            }
+        }
+    }
+
     fun saveConfig(
         owner: String,
         repo: String,
@@ -211,6 +311,7 @@ class RemoteDownloadsViewModel(
                 testConnection()
             } else {
                 refreshRuns()
+                refreshSecrets()
             }
         }
     }
@@ -218,7 +319,14 @@ class RemoteDownloadsViewModel(
     fun clearToken() {
         viewModelScope.launch {
             repository.clearToken()
-            _uiState.update { it.copy(connectionTestResult = null, runs = emptyList()) }
+            _uiState.update {
+                it.copy(
+                    connectionTestResult = null,
+                    runs = emptyList(),
+                    secrets = emptyMap(),
+                    secretsError = null
+                )
+            }
             _messages.tryEmit(UiText.Resource(Res.string.remote_token_cleared))
         }
     }
@@ -235,6 +343,7 @@ class RemoteDownloadsViewModel(
                         )
                     }
                     refreshRuns()
+                    refreshSecrets()
                 }
 
                 is AppResult.Failure -> _uiState.update {
@@ -267,6 +376,14 @@ class RemoteDownloadsViewModel(
         is AppError.UnsupportedOperation -> reason ?: "Unsupported link"
         is AppError.Unknown -> message ?: "GitHub request failed"
         else -> toString()
+    }
+
+    private fun AppError.describeSecrets(): String = when (this) {
+        is AppError.AuthenticationFailed ->
+            "Token needs Secrets: Read and write permission (${reason ?: "403/401"})"
+        is AppError.NotFound -> "No Telegram credentials or storage channel found in TeleDrive yet"
+        is AppError.EncryptionFailure -> "Could not encrypt secret for GitHub Actions"
+        else -> describe()
     }
 
     companion object {

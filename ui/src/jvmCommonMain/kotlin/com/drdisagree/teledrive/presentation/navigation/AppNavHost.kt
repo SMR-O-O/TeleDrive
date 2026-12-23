@@ -29,6 +29,7 @@ import com.drdisagree.teledrive.presentation.onboarding.OnboardingScreen
 import com.drdisagree.teledrive.presentation.search.SearchScreen
 import com.drdisagree.teledrive.presentation.proxy.ProxyScreen
 import com.drdisagree.teledrive.presentation.remote.RemoteDownloadsScreen
+import com.drdisagree.teledrive.presentation.remote.RemoteSettingsScreen
 import com.drdisagree.teledrive.presentation.settings.ExclusionsScreen
 import com.drdisagree.teledrive.presentation.settings.SettingsScreen
 import com.drdisagree.teledrive.presentation.settings.SettingsSectionScreen
@@ -288,8 +289,12 @@ fun AppNavHost(
             val route = entry.toRoute<Route.RemoteDownloads>()
             RemoteDownloadsScreen(
                 onBack = { navController.popBackStackOnce() },
+                onOpenSettings = { navController.navigateOnce(Route.RemoteSettings) },
                 initialUrl = route.initialUrl
             )
+        }
+        composable<Route.RemoteSettings> {
+            RemoteSettingsScreen(onBack = { navController.popBackStackOnce() })
         }
     }
 }

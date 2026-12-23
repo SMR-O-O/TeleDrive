@@ -1,11 +1,13 @@
 package com.drdisagree.teledrive.presentation.remote
 
+import com.drdisagree.teledrive.domain.model.GitHubSecretInfo
 import com.drdisagree.teledrive.domain.model.RemoteDestination
 import com.drdisagree.teledrive.domain.model.RemoteDownloadConfig
 import com.drdisagree.teledrive.domain.model.RemoteDownloadRequest
 import com.drdisagree.teledrive.domain.model.RemoteDownloadRun
 import com.drdisagree.teledrive.domain.model.RemoteDownloader
 import com.drdisagree.teledrive.domain.model.RemoteLinkKind
+import com.drdisagree.teledrive.domain.model.TeleDriveTelegramDefaults
 
 data class RemoteDownloadsUiState(
     val config: RemoteDownloadConfig = RemoteDownloadConfig(),
@@ -24,7 +26,13 @@ data class RemoteDownloadsUiState(
     val runsError: String? = null,
     val cancellingRunId: Long? = null,
     val testingConnection: Boolean = false,
-    val connectionTestResult: ConnectionTestState? = null
+    val connectionTestResult: ConnectionTestState? = null,
+    val secrets: Map<String, GitHubSecretInfo> = emptyMap(),
+    val loadingSecrets: Boolean = false,
+    val secretsError: String? = null,
+    val busySecretName: String? = null,
+    val syncingTelegramDefaults: Boolean = false,
+    val teleDriveDefaults: TeleDriveTelegramDefaults = TeleDriveTelegramDefaults()
 ) {
     val activeRunCount: Int
         get() = runs.count { it.isActive }

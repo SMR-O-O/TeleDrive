@@ -1,10 +1,12 @@
 package com.drdisagree.teledrive.domain.repository
 
 import com.drdisagree.teledrive.core.common.AppResult
+import com.drdisagree.teledrive.domain.model.GitHubSecretInfo
 import com.drdisagree.teledrive.domain.model.RemoteDestination
 import com.drdisagree.teledrive.domain.model.RemoteDownloadConfig
 import com.drdisagree.teledrive.domain.model.RemoteDownloadRequest
 import com.drdisagree.teledrive.domain.model.RemoteDownloadRun
+import com.drdisagree.teledrive.domain.model.TeleDriveTelegramDefaults
 import kotlinx.coroutines.flow.Flow
 
 interface RemoteDownloadRepository {
@@ -36,4 +38,14 @@ interface RemoteDownloadRepository {
     suspend fun fetchRuns(limit: Int = 20): AppResult<List<RemoteDownloadRun>>
 
     suspend fun cancelRun(runId: Long): AppResult<Unit>
+
+    suspend fun listSecrets(): AppResult<List<GitHubSecretInfo>>
+
+    suspend fun putSecret(name: String, plaintextValue: String): AppResult<Unit>
+
+    suspend fun deleteSecret(name: String): AppResult<Unit>
+
+    suspend fun getTeleDriveTelegramDefaults(): TeleDriveTelegramDefaults
+
+    suspend fun syncTelegramDefaultsToGitHub(): AppResult<Int>
 }
