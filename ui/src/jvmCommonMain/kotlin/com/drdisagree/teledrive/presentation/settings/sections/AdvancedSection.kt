@@ -2,6 +2,7 @@ package com.drdisagree.teledrive.presentation.settings.sections
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.NetworkWifi
@@ -18,6 +19,8 @@ import com.drdisagree.teledrive.presentation.settings.SettingsSwitchRow
 import com.drdisagree.teledrive.presentation.settings.SettingsUiState
 import com.drdisagree.teledrive.presentation.settings.SettingsViewModel
 import com.drdisagree.teledrive.resources.Res
+import com.drdisagree.teledrive.resources.remote_downloads_subtitle
+import com.drdisagree.teledrive.resources.remote_downloads_title
 import com.drdisagree.teledrive.resources.settings_debug_logging
 import com.drdisagree.teledrive.resources.settings_group_debugging
 import com.drdisagree.teledrive.resources.settings_group_network
@@ -38,12 +41,21 @@ import org.jetbrains.compose.resources.stringResource
 internal fun AdvancedSection(
     state: SettingsUiState,
     viewModel: SettingsViewModel,
-    onOpenProxy: () -> Unit
+    onOpenProxy: () -> Unit,
+    onOpenRemoteDownloads: () -> Unit
 ) {
     val prefs = state.preferences
     val capabilities = LocalPlatformCapabilities.current
     val reveals = LocalFileRevealer.current != null
     SettingsGroup(stringResource(Res.string.settings_group_network)) {
+        add {
+            SettingsClickRow(
+                icon = Icons.Filled.CloudDownload,
+                title = stringResource(Res.string.remote_downloads_title),
+                subtitle = stringResource(Res.string.remote_downloads_subtitle),
+                onClick = onOpenRemoteDownloads
+            )
+        }
         add {
             SettingsClickRow(
                 icon = Icons.Filled.Dns,

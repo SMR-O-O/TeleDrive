@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -57,6 +58,7 @@ import com.drdisagree.teledrive.resources.common_clear
 import com.drdisagree.teledrive.resources.common_pause
 import com.drdisagree.teledrive.resources.common_resume
 import com.drdisagree.teledrive.resources.common_retry
+import com.drdisagree.teledrive.resources.remote_downloads_title
 import com.drdisagree.teledrive.resources.transfers
 import com.drdisagree.teledrive.resources.transfers_cancel
 import com.drdisagree.teledrive.resources.transfers_cancel_transfers
@@ -82,6 +84,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun TransfersScreen(
     onBack: () -> Unit,
+    onOpenRemoteDownloads: () -> Unit,
     viewModel: TransfersViewModel = koinViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -141,6 +144,14 @@ fun TransfersScreen(
                 actions = {
                     GlassToolbarItem {
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconTooltip(label = stringResource(Res.string.remote_downloads_title)) {
+                                IconButton(onClick = onOpenRemoteDownloads) {
+                                    Icon(
+                                        Icons.Filled.CloudDownload,
+                                        contentDescription = stringResource(Res.string.remote_downloads_title)
+                                    )
+                                }
+                            }
                             if (state.active.isNotEmpty()) {
                                 IconTooltip(label = stringResource(Res.string.transfers_pause)) {
                                     IconButton(onClick = viewModel::pauseAll) {

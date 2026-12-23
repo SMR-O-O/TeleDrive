@@ -28,6 +28,8 @@ import com.drdisagree.teledrive.presentation.note.NoteEditorScreen
 import com.drdisagree.teledrive.presentation.onboarding.OnboardingScreen
 import com.drdisagree.teledrive.presentation.search.SearchScreen
 import com.drdisagree.teledrive.presentation.proxy.ProxyScreen
+import com.drdisagree.teledrive.presentation.remote.RemoteDownloadsScreen
+import com.drdisagree.teledrive.presentation.remote.RemoteSettingsScreen
 import com.drdisagree.teledrive.presentation.settings.ExclusionsScreen
 import com.drdisagree.teledrive.presentation.settings.SettingsScreen
 import com.drdisagree.teledrive.presentation.settings.SettingsSectionScreen
@@ -101,6 +103,7 @@ fun AppNavHost(
                         navController.navigateOnce(sequence.routeFor(id))
                     },
                     onOpenFolder = { navController.navigateOnce(Route.Files(it)) },
+                    onOpenRemoteDownloads = { navController.navigateOnce(Route.RemoteDownloads()) },
                     onOpenTransfers = { navController.navigateOnce(Route.Transfers) },
                     onOpenTrash = { navController.navigateOnce(Route.Trash) },
                     onOpenChannels = { navController.navigateOnce(Route.Channels) },
@@ -213,7 +216,10 @@ fun AppNavHost(
             )
         }
         composable<Route.Transfers> {
-            TransfersScreen(onBack = { navController.popBackStackOnce() })
+            TransfersScreen(
+                onBack = { navController.popBackStackOnce() },
+                onOpenRemoteDownloads = { navController.navigateOnce(Route.RemoteDownloads()) }
+            )
         }
         composable<Route.Search> {
             SearchScreen(
@@ -265,6 +271,7 @@ fun AppNavHost(
                 onBack = { navController.popBackStackOnce() },
                 onOpenExclusions = { navController.navigateOnce(Route.Exclusions) },
                 onOpenProxy = { navController.navigateOnce(Route.Proxy) },
+                onOpenRemoteDownloads = { navController.navigateOnce(Route.RemoteDownloads()) },
                 onLoggedOut = {
                     navController.navigateOnce(Route.Onboarding) {
                         popUpTo(0) { inclusive = true }
@@ -277,6 +284,17 @@ fun AppNavHost(
         }
         composable<Route.Proxy> {
             ProxyScreen(onBack = { navController.popBackStackOnce() })
+        }
+        composable<Route.RemoteDownloads> { entry ->
+            val route = entry.toRoute<Route.RemoteDownloads>()
+            RemoteDownloadsScreen(
+                onBack = { navController.popBackStackOnce() },
+                onOpenSettings = { navController.navigateOnce(Route.RemoteSettings) },
+                initialUrl = route.initialUrl
+            )
+        }
+        composable<Route.RemoteSettings> {
+            RemoteSettingsScreen(onBack = { navController.popBackStackOnce() })
         }
     }
 }

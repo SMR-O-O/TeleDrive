@@ -1,6 +1,7 @@
 package com.drdisagree.teledrive.presentation.home.components
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.runtime.Composable
@@ -15,6 +16,8 @@ import com.drdisagree.teledrive.resources.home_active_transfers
 import com.drdisagree.teledrive.resources.home_deleted_files_kept_removal
 import com.drdisagree.teledrive.resources.home_transfer_history
 import com.drdisagree.teledrive.resources.home_transfer_history_subtitle
+import com.drdisagree.teledrive.resources.remote_downloads_subtitle
+import com.drdisagree.teledrive.resources.remote_downloads_title
 import com.drdisagree.teledrive.resources.trash
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -26,6 +29,7 @@ internal fun CollectionLinks(
     activeTransferCount: Int,
     offlineBytes: Long,
     onOpenCollection: (CollectionType) -> Unit,
+    onOpenRemoteDownloads: () -> Unit,
     onOpenTransfers: () -> Unit,
     onOpenTrash: () -> Unit
 ) {
@@ -53,6 +57,14 @@ internal fun CollectionLinks(
                     onClick = { onOpenCollection(collection) }
                 )
             }
+        }
+        add {
+            CollectionRow(
+                icon = Icons.Filled.CloudDownload,
+                title = stringResource(Res.string.remote_downloads_title),
+                subtitle = stringResource(Res.string.remote_downloads_subtitle),
+                onClick = onOpenRemoteDownloads
+            )
         }
         add {
             CollectionRow(

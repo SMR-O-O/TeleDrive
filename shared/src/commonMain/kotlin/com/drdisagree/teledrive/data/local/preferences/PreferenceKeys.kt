@@ -86,4 +86,12 @@ object PreferenceKeys {
     val TRANSFER_RETRY_COUNT = intPreferencesKey("transfer_retry_count")
     val ALLOW_METERED_TRANSFERS = booleanPreferencesKey("allow_metered_transfers")
     val DEBUG_LOGGING = booleanPreferencesKey("debug_logging")
+
+    val REMOTE_GITHUB_OWNER = stringPreferencesKey("remote_github_owner")
+    val REMOTE_GITHUB_REPO = stringPreferencesKey("remote_github_repo")
+    val REMOTE_GITHUB_BRANCH = stringPreferencesKey("remote_github_branch")
+    val REMOTE_GITHUB_WORKFLOW = stringPreferencesKey("remote_github_workflow")
+    val REMOTE_GITHUB_TOKEN_ENCRYPTED = stringPreferencesKey("remote_github_token_enc")
+    val REMOTE_DEFAULT_DESTINATION = stringPreferencesKey("remote_default_destination")
+    val REMOTE_ENCRYPT_GDRIVE = booleanPreferencesKey("remote_encrypt_gdrive")
 }
